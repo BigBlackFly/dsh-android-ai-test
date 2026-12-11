@@ -695,11 +695,13 @@ def _run_action(args, d, swipe_spec, perm_inline, via, why, paths,
         "next": _view["next"],
         "nodes": nodes,
         "nodes_count": len(nodes),
+        "input_method_window": _view["input_method_window"],
         "nodes_mode": "full" if getattr(args, "full", False) else "nav",
         **texts_payload(_texts),
         "hint": ("下一步点 `next` 里的目标（c=坐标，t=文字，r=rid）；"
                  "`next` 只含可点控件，`texts` 是本页不可点文字（最多 20 条）。"
-                 "判断「某字段/某功能在不在」看 texts 或 nodes，不要用 next 有没有；"
+                 "判断「某字段/某功能在不在」看 texts 或 nodes，**不要看 next**。"
+                 "判断输入法窗口是否弹出就看 input_method_window 字段。"
                  "texts_more>0 要看全就 full=true。"
                  "判断 toast 走三层："
                  "① 先用 `android_read` OCR 读本次 evidence.png 截图（截图抓到是最强力的证据）；"

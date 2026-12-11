@@ -259,6 +259,7 @@ def main() -> None:
         "applied_note": "手势已执行；没有通用可靠标记可自动确认目标界面。",
         "next": view["next"], "nodes": view["nodes"],
         "nodes_count": len(view["nodes"]),
+        "input_method_window": view["input_method_window"],
         "nodes_mode": "full" if args.full else "nav",
         **texts_payload(view["texts"]),
         "hint": ("请根据本次截图确认目标界面，不要因 applied=null 重试。"

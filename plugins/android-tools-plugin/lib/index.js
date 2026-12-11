@@ -253,9 +253,10 @@ export function apply(ctx, config = {}) {
     defineTool({
       name: 'android_act',
       description:
-        '在真机上执行一个动作（tap / longclick / input / swipe / drag / multi_stage_swipe / back / home / recents / key），结束后返回截图、UI 树、Toast 和 next 等信息。next 只是可点清单，判断某个东西在不在要看 nodes/texts。参数是结构化 JSON，不走 shell 解析。\n'+
+        '在真机上执行一个动作（tap / longclick / input / swipe / drag / multi_stage_swipe / back / home / recents / key），结束后返回截图、UI 树、Toast、输入法窗口和 next 等信息。参数是结构化 JSON，不走 shell 解析。\n'+
+        '返回的 next 只是可点控件的清单，判断某个控件是否存在要看 nodes/texts。\n'+
         'multi_stage_swipe 用于执行单手指的复杂滑动，支持连续转向、在起点或途中停留。工具自动按下和松手，执行结束后取证，中途不取证。\n'+
-        'drag 会先执行长按，然后保持手指按压状态开始移动；drag 的 dur 参数仅表示移动时长，不包含长按时间。\n',
+        'drag 会先执行 500ms 长按，然后手指保持按压状态开始移动；drag 的 dur 参数仅表示移动时长，不包含长按时间。\n',
       parameters: {
         action: {
           type: 'string',
@@ -418,8 +419,9 @@ export function apply(ctx, config = {}) {
     defineTool({
       name: 'android_observe',
       description:
-        '看当前屏幕：返回前台包/activity、可点清单（next）、UI 树（nodes）、不可点文字（texts）。不需要设备动作时用它。\n' +
-        '注意：next 只含可点控件，**不能拿 next 里没有断定某个字段/图标/功能不存在** —— 判断存在性看 texts 与 nodes；' +
+        '看当前屏幕，返回前台包/activity、可点清单（next）、UI 树（nodes）、不可点文字（texts）、输入法窗口（input_method_window）。当你不需要操作设备、只需要观察屏幕时，就用这个 android_observe。\n' +
+        '注意：next 只含可点控件，**不能拿 next 里没有断定某个字段/图标/功能不存在** —— 判断控件存在性要看 texts 与 nodes；\n'+
+        '判断输入法窗口是否弹出就看 input_method_window；\n' +
         'texts_more>0 说明还有文字没给全，要看全就 full=true；看系统界面（状态栏/通知栏/桌面）加 noFilter=true。',
       parameters: {
         handle: { type: 'string', description: '会话归属句柄：session.py start 返回的 sid。带上它，证据与事件只认这个会话；句柄失效直接报错、不碰设备' },

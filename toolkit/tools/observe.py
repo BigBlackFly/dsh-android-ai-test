@@ -143,11 +143,13 @@ def main() -> None:
         "next": _view["next"],          # 精简可点清单（与 act 一致）
         "nodes": nodes,
         "nodes_count": len(nodes),
+        "input_method_window": _view["input_method_window"],
         "nodes_mode": "full" if getattr(args, "full", False) else "nav",
         **texts_payload(_texts),
         "hint": ("定位降级链：r/rid > d/desc > t/text > c/center（坐标本次 dump 现场派生）。"
                  "`next` 只含**可点控件**；`texts` 是本页不可点文字（去重，最多 20 条）。"
-                 "判断「某字段/某功能在不在」看 texts 或 nodes，**不要用 next 有没有**。"
+                 "判断「某字段/某功能在不在」看 texts 或 nodes，**不要看 next**。"
+                 "判断输入法窗口是否弹出就看 input_method_window 字段。"
                  "texts_more>0 表示还有更多文字没给 —— 要看全就 full=true"),
     }
     if _view["filter_fallback"]:

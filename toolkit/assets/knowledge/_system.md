@@ -23,9 +23,9 @@
 
 ## 输入法
 
-- 工具在执行测试前默认将输入法设为 AdbKeyboard。
-- 它的界面是页面底部的黑色长条，包含「随机数」「Clear Text」「Search」「Switch IME」四块。**看到这条长条即表示输入法已弹出**，不要因为没有完整字母键盘而误认为输入法未弹出。
-- 虽然 AdbKeyboard 没有字母键盘，但是工具会通过内置的 ADB 命令与其通信，完成文字输入。
+- 工具在执行测试前会将默认输入法设为 AdbKeyboard。
+- AdbKeyboard 的界面是页面底部的黑色长条，包含 ∞ | Clear Text | Next | Switch IME 四块。**看到这条长条即表示输入法已弹出**，不要因为没有完整字母键盘而误认为 AdbKeyboard 未弹出。
+- 虽然 AdbKeyboard 没有字母键盘，但是工具会通过内置的命令与其通信，完成文字输入。
 
 ## BACK 键
 

@@ -591,6 +591,7 @@ def main() -> None:
         "next": _view["next"],
         "nodes": nodes,
         "nodes_count": len(nodes),
+        "input_method_window": _view["input_method_window"],
         "nodes_mode": "full" if getattr(args, "full", False) else "nav",
         **texts_payload(_texts),
         "hint": "",

@@ -1863,11 +1863,49 @@ def filtered_sig(xml_text: str, fg_package: str | None) -> list[str]:
     return sig
 
 
+_IME_NAMES = {
+    "com.sohu.inputmethod.sogou.oem": "搜狗输入法联想版",
+    "com.android.inputmethod.latin": "Android 键盘 (AOSP)",
+    "com.github.uiautomator": "AdbKeyboard",
+}
+
+
+def input_method_window(xml_text: str) -> dict | None:
+    """从原始 XML 提取输入法窗口边界，不按前台包或导航模式过滤。
+
+    只取每个输入法子树的最外层节点；外层边界无效时不拿内部按键冒充窗口。
+    按 XML 顺序返回首个有效窗口；未识别到时返回 None，由 JSON 序列化为 null。
+    """
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(xml_text)
+    stack = [(root, frozenset())]
+    while stack:
+        el, ancestors = stack.pop()
+        # 明确不可见的容器及其后代都不代表当前可见窗口。
+        if el.get("visible-to-user") == "false":
+            continue
+        pkg = el.get("package", "")
+        if el.tag == "node" and pkg in _IME_NAMES:
+            if pkg not in ancestors:
+                match = _BOUNDS_RE.fullmatch(el.get("bounds", ""))
+                if match:
+                    x1, y1, x2, y2 = map(int, match.groups())
+                    if x1 < x2 and y1 < y2:
+                        return {"package": pkg, "name": _IME_NAMES[pkg],
+                                "bounds": [x1, y1, x2, y2]}
+            ancestors = ancestors | {pkg}
+        # 保持 XML 中的窗口顺序，同包后代不重复生成窗口。
+        stack.extend((child, ancestors) for child in reversed(el))
+    return None
+
+
 def screen_view(xml_text: str, *, mode: str = "nav",
                 fg_package: str | None = None) -> dict:
     """一屏的完整读法：nodes + 不可点文字 + 可点清单 + 身份签名，**带过滤回退**。
 
-    返回 `{"nodes", "texts", "next", "sig", "filter_fallback"}`。
+    返回 `{"nodes", "texts", "next", "sig", "filter_fallback", "input_method_window"}`。
+    input_method_window 独立读取原始 XML，提供输入法包名、名称和边界，不改变页面节点过滤。
 
     ⚠️ 过滤回退为什么必须在工具层做（这是最贵的一类假阴性）：
     按"前台包"过滤能天然兼容崩溃回落桌面、权限弹窗、跳转图库这些时刻——
@@ -1911,6 +1949,7 @@ def screen_view(xml_text: str, *, mode: str = "nav",
         "next": next_targets(nodes, labeled=labeled_nodes(xml_text, effective)),
         "sig": npm_identity(xml_text, effective),
         "filter_fallback": fallback,
+        "input_method_window": input_method_window(xml_text),
     }
 
 
