@@ -608,7 +608,7 @@
                             · android_layout_check —— 布局坐标事实（重叠 / 遮挡类判定前先调）
                             · android_read_file  —— 读知识卡（UTF-8，永不乱码）
                             · android_perm       —— 查 / 授 / 撤权限（走 adb，不经弹窗）
-                            · android_state      —— 清数据 / 起停 App（只在用例要求时用）
+                            · android_state      —— 用命令查询或设定系统状态（如查询软键盘是否弹出、授予应用权限）
                             · android_gesture   —— **精细系统手势：开发者预设轨迹，Agent 按用例选择调用。目前支持：从屏幕底部上划唤出任务栏 / 进入最近任务列表 / 回到桌面 / 左右滑动切换相邻前台应用**
                             · android_system     —— 通知栏 / 快捷设置 / 亮屏解锁 / 横竖屏切换
                             · bash               —— 只用来跑 `session.py`（开会话 / 记断言 / 收尾）
@@ -807,7 +807,14 @@
                             一句话：默认不用管；测拒绝分支才声明 `permAction="deny"`；
                             弹窗根本不出现时才动 `android_perm`（查 / grant / revoke）。
                             
-                            ## 清数据 / 起停 App
+                            ## 用命令查询系统状态
+
+                            需要查看系统当前输入法、判断软键盘是否弹出时：
+                            ```
+                            android_state(action="input_method_status", handle=N)
+                            ```
+
+                            ## 状态预置：清数据 / 起停 App / 权限
                             
                             **只在用例要求时用**（用例写「首次使用」「清除应用数据」才清）。
                             

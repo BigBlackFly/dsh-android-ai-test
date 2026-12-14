@@ -1,10 +1,12 @@
-"""state：设备状态原语（权限/数据/应用生命周期），不动屏幕内容。
+"""state：通过命令查询系统状态，并提供用例所需的状态预置。
 
-权限测试的第一选择：测"已授权/已拒绝"路径时用 grant/revoke 预置状态，
+input_method_status：查看系统输入法、软键盘的整体状态。
+权限预置：测"已授权/已拒绝"路径时用 grant/revoke 预置状态，
 弹窗根本不出现；只有测弹窗交互本身（用户点允许/拒绝那一刻的行为）才需要
 act --watch 的弹窗内点击。全部操作自动记入当前会话事件流。
 
 用法：
+  python state.py input_method_status           # 查询当前输入法及软键盘显示状态
   python state.py grant  --package com.app --perm android.permission.CAMERA
   python state.py revoke --package com.app --perm android.permission.CAMERA
   python state.py clear  --package com.app        # ⚠️ 清空应用全部数据
@@ -14,12 +16,15 @@ act --watch 的弹窗内点击。全部操作自动记入当前会话事件流�
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+import xml.etree.ElementTree as ET
 
-from common import (add_common_args_all_subcommands, apply_stdin_args, connect,
+from common import (_BOUNDS_RE, _dump_with_timeout,
+                    add_common_args_all_subcommands, apply_stdin_args, connect,
                     emit, fail, guard_terminated, log_auto)
 from perm import PERMS, resolve_perm
-from runtime import execution
+from runtime import execution, stage
 
 
 # ★ UTF-8 兜底：Windows 控制台默认 GBK，print 一个 ⚠️/✅ 就崩。
@@ -34,6 +39,61 @@ except Exception:  # noqa: BLE001  common 不可用时不要因此崩掉
 # 旧版这里只有 `PERMS.get(v, v)`：短名大小写不对就直接当全名用，
 # 传 `CAMERA` 会拼出 `pm grant <pkg> CAMERA` 这种无效命令。
 
+
+def _focused_input_view(d) -> dict | None:
+    """从原始视图树中查找具有输入焦点的文字输入框。"""
+    with stage("ui_dump"):
+        xml_text = _dump_with_timeout(d, timeout=20.0)
+    # observe 的节点摘要不保留 focused，直接检查原始属性。
+    for node in ET.fromstring(xml_text).iter("node"):
+        attrs = node.attrib
+        if attrs.get("focused") != "true":
+            continue
+        cls = attrs.get("class", "")
+        if attrs.get("editable") != "true" and not cls.endswith(("EditText", "AutoCompleteTextView")):
+            continue
+        view = {
+            "class": cls,
+            "rid": attrs.get("resource-id", ""),
+            "text": attrs.get("text", ""),
+            "desc": attrs.get("content-desc", ""),
+        }
+        bounds = _BOUNDS_RE.search(attrs.get("bounds", ""))
+        if bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            view["bounds"] = [x1, y1, x2, y2]
+            view["center"] = [(x1 + x2) // 2, (y1 + y2) // 2]
+        return view
+    return None
+
+
+def _input_method_status(d) -> dict:
+    """查询软键盘显示状态、当前输入法及具有焦点的输入框。"""
+    response = d.shell("dumpsys input_method", timeout=10)
+    raw = response.output or ""
+    output = "\n".join(line.strip() for line in raw.splitlines() if "mInputShown" in line)
+    # 缺失、非布尔值或多个窗口/用户的结果冲突都不能当成键盘已收起。
+    values = set(re.findall(r"\bmInputShown[ \t]*=[ \t]*([^\s]*)", output))
+    shown = None
+    if response.exit_code == 0:
+        if values == {"true"}:
+            shown = True
+        elif values == {"false"}:
+            shown = False
+    ime_response = d.shell("settings get secure default_input_method", timeout=10)
+    current_input_method = (ime_response.output or "").strip()
+    if ime_response.exit_code != 0 or current_input_method in ("", "null"):
+        current_input_method = None
+    hint = (("输入法已弹出。" if shown else "输入法未弹出。")
+            if shown is not None else "无法判断输入法是否弹出，请通过当前截图判断。")
+    if current_input_method is None:
+        hint += "无法获取当前系统输入法。"
+    return {
+        "input_method_shown": shown,
+        "current_input_method": current_input_method,
+        "focused_view": _focused_input_view(d),
+        "hint": hint,
+    }
 
 def _perm_granted(d, pkg: str, perm: str) -> bool:
     """回读 dumpsys 判断权限是否 granted（pm grant/revoke 成功不一定有输出，
@@ -63,9 +123,11 @@ def _emit_result(ok: bool, payload: dict) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="state：设备状态原语")
+    p = argparse.ArgumentParser(description="state：通过命令查询或设定系统状态")
     p.add_argument("--serial", default=None)
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("input_method_status", help="查看系统输入法、软键盘的整体状态")
 
     for name in ("grant", "revoke"):
         s = sub.add_parser(name)
@@ -94,7 +156,14 @@ def main() -> None:
 
     execution("may_have_executed")
     try:
-        if args.cmd in ("grant", "revoke"):
+        if args.cmd == "input_method_status":
+            result = _input_method_status(d)
+            execution("executed")
+            ok = (result["input_method_shown"] is not None and result["current_input_method"] is not None)
+            log_auto("state", "state input_method_status", "dumpsys input_method + settings get secure default_input_method + 焦点输入框", {"ok": ok, **result})
+            _emit_result(ok, result)
+            return
+        elif args.cmd in ("grant", "revoke"):
             perm = resolve_perm(args.perm)
             out = (d.shell(f"pm {args.cmd} {args.package} {perm}").output or "").strip()
             granted = _perm_granted(d, args.package, perm)

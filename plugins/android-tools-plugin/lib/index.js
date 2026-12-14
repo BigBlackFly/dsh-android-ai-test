@@ -726,7 +726,7 @@ export function apply(ctx, config = {}) {
     defineTool({
       name: 'android_perm',
       description:
-        '查 / 授 / 撤 App 的运行时权限（走 adb，不经过界面弹窗）。**只在必要时用**：用例明确要测某个需要权限的功能、而权限还没授予时，先查一次再决定；或需要复现「权限没给」的场景时撤销。日常点击触发的权限弹窗由 android_act 自动处理，不用管。',
+        '查询 / 授予 / 撤销 App 的运行时权限（走 adb，不经过界面弹窗）。**只在必要时用**：用例明确要测某个需要权限的功能、而权限还没授予时，先查一次再决定；或需要复现「权限没给」的场景时撤销权限。日常点击触发的权限弹窗由 android_act 自动处理，不用管。',
       parameters: {
         package: {
           type: 'string',
@@ -776,18 +776,21 @@ export function apply(ctx, config = {}) {
     defineTool({
       name: 'android_state',
       description:
-        '设备状态原语，不动屏幕内容：clear（清空应用数据，回到首次使用态）/ start / stop / grant / revoke。**只在用例明确要求时才用**：用例说「首次使用」「清理数据」才 clear；测「已授权」「拒绝」路径时用 grant/revoke 预置状态，弹窗根本不出现。日常权限弹窗由 android_act 自动处理。每次调用都自动记入会话事件流。',
+        '通过命令查询或设定系统的状态。\n' +
+        'clear / start / stop / grant / revoke 这些修改状态的动作只在用例明确要求时使用。查看系统输入法、软键盘的整体状态用 input_method_status。日常权限弹窗由 android_act 自动处理，权限查询由 android_perm 处理。\n' +
+        'input_method_status 返回 input_method_shown（是否弹出）、current_input_method（输入法组件）、focused_view（焦点输入框或 null）和 hint。',
       parameters: {
         action: {
           type: 'string',
           required: true,
-          enum: ['clear', 'start', 'stop', 'grant', 'revoke'],
-          description: '要做的状态操作',
+          enum: ['input_method_status', 'clear', 'start', 'stop', 'grant', 'revoke'],
+          description:
+            'input_method_status 查看系统输入法、软键盘的整体状态；clear 清空应用数据；start 启动应用；stop 关闭应用；grant 授予应用权限；revoke 收回应用权限；',
         },
         package: {
           type: 'string',
-          required: true,
-          description: '被测 App 的包名，如 com.zui.calendar',
+          description:
+            '目标 App 的包名，如 com.zui.calendar。当命令是针对具体的某个 App 时需要传。其他情况下，例如当 action = input_method_status 时不用传。',
         },
         perm: {
           type: 'string',
@@ -796,9 +799,14 @@ export function apply(ctx, config = {}) {
         },
         activity: {
           type: 'string',
-          description: 'start 用，可选的相对 activity 名，如 .MainActivity',
+          description:
+            'start 用，可选的相对 activity 名，如 .MainActivity',
         },
-        handle: { type: 'string', description: '会话归属句柄：session.py start 返回的 sid。带上它，证据与事件只认这个会话；句柄失效直接报错、不碰设备' },
+        handle: {
+          type: 'string',
+          description:
+            '会话归属句柄：session.py start 返回的 sid。带上它，证据与事件只认这个会话；句柄失效直接报错、不碰设备',
+        },
         serial: { type: 'string', description: '设备 serial' },
       },
       output: {
@@ -815,12 +823,15 @@ export function apply(ctx, config = {}) {
         ],
       },
       async execute(args, exec) {
-        const rest = [String(args.action || '')]
+        const rest = [String(args.action ?? '')]
+
+        if (args.serial) rest.push('--serial', String(args.serial))
+        if (args.handle) rest.push('--handle', String(args.handle))
+
         if (args.package) rest.push('--package', String(args.package))
         if (args.perm) rest.push('--perm', String(args.perm))
         if (args.activity) rest.push('--activity', String(args.activity))
-        if (args.serial) rest.push('--serial', String(args.serial))
-        if (args.handle) rest.push('--handle', String(args.handle))
+
         return runTool('state.py', rest, exec)
       },
     }),
